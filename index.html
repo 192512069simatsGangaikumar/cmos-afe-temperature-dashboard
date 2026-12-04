@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>IoT Temperature Monitoring Dashboard — CMOS AFE</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#050a14;--bg2:#0a1424;--card:#0d1b30;--line:#18304f;--text:#e6f1ff;--mute:#7f98b8;
+  --cyan:#22d3ee;--blue:#3b82f6;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;
+  color-scheme:dark;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:radial-gradient(1200px 600px at 15% -10%,#0b2a4d 0%,transparent 60%),radial-gradient(900px 500px at 100% 0%,#07324a 0%,transparent 55%),var(--bg);
+  color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;line-height:1.45}
+.wrap{max-width:1280px;margin:0 auto;padding:18px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-family:Orbitron,"Courier New",monospace;font-size:clamp(15px,2.4vw,22px);margin:0;letter-spacing:.06em;color:var(--cyan)}
+.sub{color:var(--mute);font-size:13px;margin-top:4px;max-width:720px}
+.demo{border:1px solid var(--amber);color:var(--amber);background:rgba(245,158,11,.1);padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;letter-spacing:.08em;animation:blink 3s infinite}
+@keyframes blink{50%{box-shadow:0 0 14px rgba(245,158,11,.45)}}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(12,1fr)}
+.card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:14px;padding:16px;position:relative;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),var(--blue),transparent);opacity:.7}
+.card h2{margin:0 0 12px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.c-live{grid-column:span 5}.c-ctrl{grid-column:span 7}.c-chart{grid-column:span 8}.c-met{grid-column:span 4}
+.c-arch{grid-column:span 12}.c-info{grid-column:span 4}.c-hist{grid-column:span 8}
+@media(max-width:980px){.c-live,.c-ctrl,.c-chart,.c-met,.c-info,.c-hist{grid-column:span 12}}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.12em;color:var(--green)}
+.live.off{color:var(--amber)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(34,197,94,.7);animation:pulse 1.6s infinite}
+.live.off .dot{background:var(--amber);animation:none;box-shadow:none}
+@keyframes pulse{70%{box-shadow:0 0 0 10px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.reading{font-family:Orbitron,"Courier New",monospace;font-weight:700;font-size:clamp(56px,10vw,92px);color:var(--cyan);text-shadow:0 0 24px rgba(34,211,238,.45);margin:10px 0 2px;transition:color .3s,text-shadow .3s}
+.reading small{font-size:.38em;color:var(--blue);margin-left:6px}
+.reading.flash{animation:flash .5s}
+@keyframes flash{0%{transform:scale(1.04);filter:brightness(1.5)}100%{transform:none;filter:none}}
+.badge{display:inline-block;padding:5px 14px;border-radius:999px;font-weight:600;font-size:12px;letter-spacing:.1em;border:1px solid}
+.normal{color:var(--green);border-color:var(--green);background:rgba(34,197,94,.12)}
+.warning{color:var(--amber);border-color:var(--amber);background:rgba(245,158,11,.12)}
+.critical{color:var(--red);border-color:var(--red);background:rgba(239,68,68,.14);animation:blink 1s infinite}
+.reading.warning{color:var(--amber);text-shadow:0 0 24px rgba(245,158,11,.45);border:0;background:none}
+.reading.critical{color:var(--red);text-shadow:0 0 24px rgba(239,68,68,.5);border:0;background:none;animation:none}
+.mode{color:var(--mute);font-size:12px;margin-top:10px}
+label{font-size:12px;color:var(--mute);display:block;margin-bottom:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+input[type=number]{flex:1 1 160px;min-width:0;background:#06101f;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 14px;font-size:20px;font-family:Orbitron,"Courier New",monospace;outline:none}
+input[type=number]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,211,238,.18)}
+button{cursor:pointer;border:1px solid var(--line);background:#0f2340;color:var(--text);border-radius:10px;padding:12px 16px;font-weight:600;font-size:13px;letter-spacing:.06em;font-family:inherit;transition:transform .12s,background .2s,box-shadow .2s,border-color .2s}
+button:hover{border-color:var(--cyan);box-shadow:0 0 14px rgba(34,211,238,.25);transform:translateY(-1px)}
+button:active{transform:scale(.97)}
+button.pri{background:linear-gradient(90deg,#0891b2,#2563eb);border-color:transparent}
+button.go{border-color:var(--green);color:var(--green)}
+button.stop{border-color:var(--amber);color:var(--amber)}
+button.dng{border-color:var(--red);color:var(--red)}
+.btns{margin-top:12px}.msg{min-height:18px;font-size:12px;margin-top:10px;color:var(--mute)}.msg.err{color:var(--red)}
+.chartbox{height:300px;position:relative}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m{background:#08142a;border:1px solid var(--line);border-radius:10px;padding:10px}
+.m span{display:block;font-size:11px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.m b{font-family:Orbitron,"Courier New",monospace;font-size:15px;color:var(--cyan);font-weight:500;word-break:break-word}
+.arch{display:grid;grid-template-columns:repeat(6,1fr);gap:22px}
+@media(max-width:1100px){.arch{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:620px){.arch{grid-template-columns:1fr 1fr;gap:12px}}
+.mod{background:#08142a;border:1px solid var(--line);border-radius:12px;padding:12px;position:relative;transition:border-color .25s,transform .25s}
+.mod:hover{border-color:var(--cyan);transform:translateY(-3px)}
+.mod:not(:last-child)::after{content:"";position:absolute;top:50%;right:-23px;width:22px;height:2px;background:linear-gradient(90deg,var(--cyan),transparent);background-size:200% 100%;animation:flow 1.4s linear infinite}
+@media(max-width:1100px){.mod:not(:last-child)::after{display:none}}
+@keyframes flow{to{background-position:-200% 0}}
+.mod .n{font-family:Orbitron,monospace;font-size:11px;color:var(--blue)}
+.mod .t{font-weight:600;font-size:13px;margin:4px 0 8px;min-height:36px}
+.on{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--green);letter-spacing:.1em}
+.on i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.sim{font-size:10px;color:var(--mute);margin-top:4px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:13px}
+dt{color:var(--mute)}dd{margin:0;text-align:right;font-weight:500}
+.hhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.hhead h2{margin:0}
+.tw{max-height:290px;overflow:auto;overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:460px}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#0b1a31;color:var(--mute);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+td.mono{font-family:Orbitron,"Courier New",monospace;font-size:12px}
+.empty{color:var(--mute);text-align:center;padding:24px}
+footer{text-align:center;color:var(--mute);font-size:12px;margin:20px 0 8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>CMOS ANALOG FRONT-END · IoT TEMPERATURE MONITOR</h1>
+      <div class="sub">Design and Hardware Implementation of a Low-Power CMOS Analog Front-End for IoT Sensor Signal Conditioning</div>
+    </div>
+    <div class="demo">DEMO MODE — SIMULATED SENSOR DATA</div>
+  </header>
+
+  <div class="grid">
+    <section class="card c-live">
+      <div class="top">
+        <h2 style="margin:0">Live Temperature</h2>
+        <span class="live" id="liveTag"><span class="dot"></span><span id="liveTxt">LIVE</span></span>
+      </div>
+      <div class="reading" id="reading">28.5<small>°C</small></div>
+      <span class="badge normal" id="statusBadge">NORMAL</span>
+      <div class="mode" id="modeTxt">Mode: auto simulation (updates every 2 s)</div>
+    </section>
+
+    <section class="card c-ctrl">
+      <h2>Temperature Control</h2>
+      <label for="tempIn">Enter temperature manually (°C) — LM35 range −55 to 150</label>
+      <div class="row">
+        <input type="number" id="tempIn" step="0.1" min="-55" max="150" placeholder="e.g. 31.5" inputmode="decimal">
+        <button class="pri" id="btnUpdate">UPDATE</button>
+        <button id="btnReset">RESET</button>
+      </div>
+      <div class="row btns">
+        <button class="go" id="btnStart">▶ START SIMULATION</button>
+        <button class="stop" id="btnPause">❚❚ PAUSE SIMULATION</button>
+      </div>
+      <div class="msg" id="msg">Typing in the field pauses the simulation. Press START SIMULATION to resume.</div>
+    </section>
+
+    <section class="card c-chart">
+      <h2>Temperature Trend — Last 30 Readings</h2>
+      <div class="chartbox"><canvas id="chart"></canvas></div>
+    </section>
+
+    <section class="card c-met">
+      <h2>Metrics</h2>
+      <div class="metrics">
+        <div class="m"><span>Sensor Voltage</span><b id="mVolt">285.0 mV</b></div>
+        <div class="m"><span>ADC Resolution</span><b>16-bit</b></div>
+        <div class="m"><span>ADC Code (sim.)</span><b id="mCode">2280</b></div>
+        <div class="m"><span>Wi-Fi Status</span><b style="color:var(--green)">Connected</b></div>
+        <div class="m"><span>Wi-Fi RSSI (sim.)</span><b id="mRssi">−58 dBm</b></div>
+        <div class="m"><span>Status</span><b id="mStatus">Normal</b></div>
+        <div class="m" style="grid-column:span 2"><span>Last Updated</span><b id="mTime">--:--:--</b></div>
+      </div>
+      <div class="sim" style="margin-top:10px;font-size:11px;color:var(--mute)">Voltage ≈ 10 mV/°C · ADC code at ±4.096 V range (0.125 mV/LSB) · Normal &lt; 40 °C · Warning 40–59.9 °C · Critical ≥ 60 °C</div>
+    </section>
+
+    <section class="card c-arch">
+      <h2>System Architecture Status <span style="color:var(--amber);letter-spacing:.06em;text-transform:none">(simulated statuses)</span></h2>
+      <div class="arch" id="arch"></div>
+    </section>
+
+    <section class="card c-info">
+      <h2>Sensor Information</h2>
+      <dl>
+        <dt>Sensor</dt><dd>LM35</dd>
+        <dt>Analog Front-End</dt><dd>CMOS AFE</dd>
+        <dt>ADC</dt><dd>ADS1115</dd>
+        <dt>Controller</dt><dd>ESP32</dd>
+        <dt>Communication</dt><dd>Wi-Fi</dd>
+        <dt>Signal Conditioning</dt><dd>Amplification and Low-Pass Filtering</dd>
+      </dl>
+    </section>
+
+    <section class="card c-hist">
+      <div class="hhead">
+        <h2>Temperature History</h2>
+        <button class="dng" id="btnClear">CLEAR HISTORY</button>
+      </div>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Time</th><th>Temp (°C)</th><th>Voltage (mV)</th><th>Status</th><th>Source</th></tr></thead>
+          <tbody id="hist"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <footer>Frontend demonstration only — no real hardware, sensors, ESP32 or database connected.</footer>
+</div>
+
+<script>
+(function(){
+  var BASE=28.5, MAXPTS=30, MAXHIST=100;
+  var temp=BASE, running=true, history=[], timer=null;
+  var $=function(id){return document.getElementById(id)};
+
+  // Architecture cards
+  var mods=["LM35 Temperature Sensor","CMOS Analog Front-End","Signal Amplification","Low-Pass Filter","ADS1115 ADC (16-bit)","ESP32 Wi-Fi Communication"];
+  $("arch").innerHTML=mods.map(function(m,i){
+    return '<div class="mod"><div class="n">MODULE 0'+(i+1)+'</div><div class="t">'+m+'</div><div class="on"><i></i>ONLINE</div><div class="sim">simulated status</div></div>';
+  }).join("");
+
+  function status(t){return t>=60?"critical":t>=40?"warning":"normal"}
+  function fmtT(d){return d.toLocaleTimeString([], {hour12:false})}
+  function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
+
+  // Chart
+  var labels=[], data=[];
+  function seed(){
+    labels=[];data=[];
+    var t=temp, now=Date.now();
+    var arr=[];
+    for(var i=0;i<MAXPTS;i++){t+= (Math.random()-.5)*0.4; arr.push(t)}
+    var shift=temp-arr[MAXPTS-1];
+    for(var j=0;j<MAXPTS;j++){
+      labels.push(fmtT(new Date(now-(MAXPTS-j)*2000)));
+      data.push(+(arr[j]+shift).toFixed(1));
+    }
+  }
+  seed();
+  var ctx=$("chart").getContext("2d");
+  var grad=ctx.createLinearGradient(0,0,0,300);
+  grad.addColorStop(0,"rgba(34,211,238,.35)");grad.addColorStop(1,"rgba(34,211,238,0)");
+  var chart=new Chart(ctx,{
+    type:"line",
+    data:{labels:labels,datasets:[{label:"Temperature (°C)",data:data,borderColor:"#22d3ee",backgroundColor:grad,fill:true,tension:.35,borderWidth:2.5,pointRadius:2,pointBackgroundColor:"#3b82f6",pointHoverRadius:5}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{duration:600,easing:"easeOutQuart"},
+      plugins:{legend:{labels:{color:"#7f98b8"}},tooltip:{backgroundColor:"#0d1b30",borderColor:"#22d3ee",borderWidth:1,titleColor:"#e6f1ff",bodyColor:"#22d3ee"}},
+      scales:{
+        x:{ticks:{color:"#7f98b8",maxTicksLimit:6,maxRotation:0},grid:{color:"rgba(80,120,170,.12)"}},
+        y:{ticks:{color:"#7f98b8"},grid:{color:"rgba(80,120,170,.12)"},title:{display:true,text:"°C",color:"#7f98b8"},grace:"10%"}
+      }
+    }
+  });
+
+  function pushChart(t){
+    labels.push(fmtT(new Date()));data.push(+t.toFixed(1));
+    while(data.length>MAXPTS){data.shift();labels.shift()}
+    chart.update();
+  }
+
+  function render(){
+    var s=status(temp), mv=temp*10, now=new Date();
+    var r=$("reading");
+    r.innerHTML=temp.toFixed(1)+"<small>°C</small>";
+    r.className="reading "+s;
+    r.classList.remove("flash");void r.offsetWidth;r.classList.add("flash");
+    var b=$("statusBadge");b.className="badge "+s;b.textContent=s.toUpperCase();
+    $("mVolt").textContent=mv.toFixed(1)+" mV";
+    $("mCode").textContent=Math.round(mv/0.125).toLocaleString();
+    $("mStatus").textContent=s.charAt(0).toUpperCase()+s.slice(1);
+    $("mStatus").style.color=s==="normal"?"var(--green)":s==="warning"?"var(--amber)":"var(--red)";
+    $("mTime").textContent=now.toLocaleDateString()+" "+fmtT(now);
+    $("mRssi").textContent="\u2212"+(54+Math.round(Math.random()*8))+" dBm";
+  }
+
+  function addHistory(src){
+    var now=new Date();
+    history.unshift({t:fmtT(now),v:temp,mv:temp*10,s:status(temp),src:src});
+    if(history.length>MAXHIST)history.pop();
+    drawHistory();
+  }
+  function drawHistory(){
+    var tb=$("hist");
+    if(!history.length){tb.innerHTML='<tr><td colspan="5" class="empty">No readings recorded. History is empty.</td></tr>';return}
+    tb.innerHTML=history.map(function(h){
+      return '<tr><td class="mono">'+h.t+'</td><td class="mono">'+h.v.toFixed(1)+'</td><td class="mono">'+h.mv.toFixed(1)+'</td><td><span class="badge '+h.s+'" style="padding:2px 9px;font-size:10px;animation:none">'+h.s.toUpperCase()+'</span></td><td>'+h.src+'</td></tr>';
+    }).join("");
+  }
+
+  function setMode(){
+    var tag=$("liveTag");
+    if(running){tag.className="live";$("liveTxt").textContent="LIVE";$("modeTxt").textContent="Mode: auto simulation (updates every 2 s)"}
+    else{tag.className="live off";$("liveTxt").textContent="PAUSED";$("modeTxt").textContent="Mode: simulation paused (manual control)"}
+  }
+  function say(t,err){var m=$("msg");m.textContent=t;m.className="msg"+(err?" err":"")}
+
+  // Realistic simulation: mean-reverting random walk, small steps
+  function tick(){
+    if(!running)return;
+    var pull=(BASE-temp)*0.04;
+    var step=(Math.random()-.5)*0.5;
+    temp=clamp(temp+pull+step,-55,150);
+    temp=Math.round(temp*10)/10;
+    render();pushChart(temp);addHistory("Simulated");
+  }
+  function startTimer(){if(timer)clearInterval(timer);timer=setInterval(tick,2000)}
+
+  // Controls
+  $("tempIn").addEventListener("input",function(){
+    if(running){running=false;setMode();say("Simulation paused while editing. Press UPDATE to apply, START SIMULATION to resume.")}
+  });
+  function applyManual(){
+    var raw=$("tempIn").value.trim();
+    var v=parseFloat(raw);
+    if(raw===""||isNaN(v)){say("Enter a valid number.",true);return}
+    if(v<-55||v>150){say("Out of LM35 range (−55 to 150 °C).",true);return}
+    running=false;setMode();
+    temp=Math.round(v*10)/10;
+    render();pushChart(temp);addHistory("Manual");
+    say("Temperature set to "+temp.toFixed(1)+" °C. Simulation is paused; press START SIMULATION to resume.");
+  }
+  $("btnUpdate").addEventListener("click",applyManual);
+  $("tempIn").addEventListener("keydown",function(e){if(e.key==="Enter")applyManual()});
+  $("btnStart").addEventListener("click",function(){
+    running=true;setMode();startTimer();say("Simulation running from "+temp.toFixed(1)+" °C.");
+  });
+  $("btnPause").addEventListener("click",function(){
+    running=false;setMode();say("Simulation paused.");
+  });
+  $("btnReset").addEventListener("click",function(){
+    temp=BASE;$("tempIn").value="";running=true;setMode();
+    seed();chart.data.labels=labels;chart.data.datasets[0].data=data;chart.update();
+    render();addHistory("Reset");startTimer();
+    say("Reset to "+BASE.toFixed(1)+" °C and simulation resumed.");
+  });
+  $("btnClear").addEventListener("click",function(){
+    history=[];drawHistory();say("History cleared.");
+  });
+
+  // Init
+  render();addHistory("Simulated");setMode();startTimer();
+})();
+</script>
+</body>
+</html>
